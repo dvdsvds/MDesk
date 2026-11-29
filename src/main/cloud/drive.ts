@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync
@@ -295,6 +296,20 @@ export async function renameDriveItem(id: string, name: string): Promise<DriveRe
   } catch (e) {
     return failure(e)
   }
+}
+
+/** 로컬 사본 경로로 Drive 파일 이름을 바꾸고 사본 이름도 맞춘다 */
+export async function renameDriveCopy(
+  localPath: string,
+  name: string
+): Promise<DriveResult<{ id: string; from: string; to: string }>> {
+  const id = driveIdOfPath(localPath)
+  if (!id) return { ok: false, error: '파일을 찾지 못했습니다.' }
+  const result = await renameDriveItem(id, name)
+  if (!result.ok) return result
+  const to = driveLocalPath(id, name)
+  if (to !== localPath && existsSync(localPath)) renameSync(localPath, to)
+  return { ok: true, id, from: localPath, to }
 }
 
 /** 완전히 지우지 않고 Drive 휴지통으로 보낸다. Drive에서 복원할 수 있다 */

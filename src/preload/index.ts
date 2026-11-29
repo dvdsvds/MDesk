@@ -192,6 +192,11 @@ const api = {
       ipcRenderer.invoke('drive:createFile', parentId, name),
     rename: (id: string, name: string): Promise<DriveResult<object>> =>
       ipcRenderer.invoke('drive:rename', id, name),
+    renameCopy: (
+      localPath: string,
+      name: string
+    ): Promise<DriveResult<{ id: string; from: string; to: string }>> =>
+      ipcRenderer.invoke('drive:renameCopy', localPath, name),
     trash: (id: string): Promise<DriveResult<object>> => ipcRenderer.invoke('drive:trash', id),
     localPath: (id: string, name: string): Promise<string> =>
       ipcRenderer.invoke('drive:localPath', id, name),
@@ -272,6 +277,11 @@ const api = {
       name: string
     ): Promise<GithubResult<{ from: string; to: string; path: string }>> =>
       ipcRenderer.invoke('github:renameFile', id, path, name),
+    renameCopy: (
+      localPath: string,
+      name: string
+    ): Promise<GithubResult<{ from: string; to: string; path: string }>> =>
+      ipcRenderer.invoke('github:renameCopy', localPath, name),
     deleteDir: (id: string, dir: string): Promise<GithubResult<{ localPaths: string[] }>> =>
       ipcRenderer.invoke('github:deleteDir', id, dir),
     deleteFile: (id: string, path: string): Promise<GithubResult<{ localPath: string }>> =>

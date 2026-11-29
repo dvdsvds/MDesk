@@ -199,6 +199,10 @@ export interface MdeskApi {
       name: string
     ) => Promise<DriveResult<{ item: DriveItem; path: string }>>
     rename: (id: string, name: string) => Promise<DriveResult<object>>
+    renameCopy: (
+      localPath: string,
+      name: string
+    ) => Promise<DriveResult<{ id: string; from: string; to: string }>>
     trash: (id: string) => Promise<DriveResult<object>>
     localPath: (id: string, name: string) => Promise<string>
     download: (id: string, name: string) => Promise<DriveResult<{ path: string }>>
@@ -245,6 +249,10 @@ export interface MdeskApi {
     renameFile: (
       id: string,
       path: string,
+      name: string
+    ) => Promise<GithubResult<{ from: string; to: string; path: string }>>
+    renameCopy: (
+      localPath: string,
       name: string
     ) => Promise<GithubResult<{ from: string; to: string; path: string }>>
     deleteDir: (id: string, dir: string) => Promise<GithubResult<{ localPaths: string[] }>>

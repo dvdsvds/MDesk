@@ -74,7 +74,7 @@ export function useCodeRun(
 
       const onClick = async (): Promise<void> => {
         button.disabled = true
-        setRunLabel(isPython ? '실행 중… (처음에는 몇 초 걸립니다)' : '실행 중…')
+        setRunLabel('실행 중…')
         if (saveBtn) saveBtn.disabled = true
         const r = isPython
           ? await runPython(codeText, baseDir ?? '')

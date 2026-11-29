@@ -8,6 +8,7 @@ import {
   driveLocalPath,
   listDrive,
   driveFolderUrl,
+  renameDriveCopy,
   renameDriveItem,
   setUploadListener,
   trashDriveItem,
@@ -29,6 +30,7 @@ import {
   createGithubEntry,
   deleteGithubFile,
   deleteGithubDir,
+  renameGithubCopy,
   renameGithubFile,
   listGithubBranches,
   openGithubBranch,
@@ -64,6 +66,9 @@ export function registerCloudIpc(getWindow: () => BrowserWindow | null): void {
     createDriveFile(parentId, name)
   )
   ipcMain.handle('drive:rename', (_e, id: string, name: string) => renameDriveItem(id, name))
+  ipcMain.handle('drive:renameCopy', (_e, localPath: string, name: string) =>
+    renameDriveCopy(localPath, name)
+  )
   ipcMain.handle('drive:trash', (_e, id: string) => trashDriveItem(id))
   ipcMain.handle('drive:localPath', (_e, id: string, name: string) => driveLocalPath(id, name))
   ipcMain.handle('drive:uploadLocal', (_e, sourcePath: string, parentId: string | null) =>
@@ -126,6 +131,9 @@ export function registerCloudIpc(getWindow: () => BrowserWindow | null): void {
   )
   ipcMain.handle('github:renameFile', (_e, id: string, path: string, name: string) =>
     renameGithubFile(id, path, name)
+  )
+  ipcMain.handle('github:renameCopy', (_e, localPath: string, name: string) =>
+    renameGithubCopy(localPath, name)
   )
   ipcMain.handle('github:deleteFile', (_e, id: string, path: string) => deleteGithubFile(id, path))
   ipcMain.handle('github:deleteDir', (_e, id: string, dir: string) => deleteGithubDir(id, dir))

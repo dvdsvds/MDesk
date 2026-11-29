@@ -49,6 +49,7 @@ import { useGlobalShortcuts } from './hooks/useGlobalShortcuts'
 import { dirOf, fileNameOf, splitName, sepOf } from './utils/path'
 import { useNotePropsStore } from './stores/notePropsStore'
 import { TagBar } from './components/TagBar'
+import { notifyDriveRenamed, notifyGithubChanged } from './utils/cloudEvents'
 
 const DRIVE_COPY_RE = /[\\/]\.(drive|ghmd)[\\/]/
 const GITHUB_COPY_RE = /[\\/]\.ghmd[\\/]/
@@ -311,6 +312,8 @@ function App(): React.JSX.Element {
     if (!(activeTab && activeTab.kind === 'text' && showPreview)) return
     setAnimating(true)
     setViewMode(next)
+    if (next !== 'preview')
+      requestAnimationFrame(() => requestAnimationFrame(() => editorRef.current?.focus()))
   }
   const shortcuts = useSettingsStore((s) => s.shortcuts)
 
@@ -458,6 +461,20 @@ function App(): React.JSX.Element {
     },
     [renamePath, rewriteWikilinks]
   )
+
+  /** Drive·GitHub 사본의 제목을 바꾸면 원격 파일 이름도 바꾼다 */
+  const renameCloudCopy = useCallback(async (filePath: string, fileName: string) => {
+    if (GITHUB_COPY_RE.test(filePath)) {
+      const result = await window.api.github.renameCopy(filePath, fileName)
+      if (!result.ok) throw new Error(result.error)
+      notifyGithubChanged()
+      return result.to
+    }
+    const result = await window.api.drive.renameCopy(filePath, fileName)
+    if (!result.ok) throw new Error(result.error)
+    notifyDriveRenamed(result.id, fileName)
+    return result.to
+  }, [])
 
   const handleEntryMoved = useCallback(
     (oldPath: string, newPath: string): void => {
@@ -726,7 +743,7 @@ function App(): React.JSX.Element {
     </div>
   )
 
-  const isDriveCopy = !!activeTab?.filePath && DRIVE_COPY_RE.test(activeTab.filePath)
+  const isCloudCopy = !!activeTab?.filePath && DRIVE_COPY_RE.test(activeTab.filePath)
   const noteHeader = activeTab ? (
     <>
       <div className="flex shrink-0 items-stretch border-b border-border">
@@ -734,8 +751,9 @@ function App(): React.JSX.Element {
           <NoteTitleInput
             filePath={activeTab.filePath}
             label={tabLabel(activeTab)}
-            readOnly={isDriveCopy || activeTab.missing}
-            onRenamed={handleEntryRenamed}
+            readOnly={activeTab.missing}
+            rename={isCloudCopy ? renameCloudCopy : undefined}
+            onRenamed={isCloudCopy ? handleEntryMoved : handleEntryRenamed}
             onError={(message) => pushToast({ kind: 'info', message })}
           />
         </div>

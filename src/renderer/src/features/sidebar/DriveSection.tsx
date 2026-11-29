@@ -13,7 +13,11 @@ import NewFileIcon from '../../icons/new-file.svg?react'
 import NewFolderIcon from '../../icons/new-folder.svg?react'
 import { copyMenuItem } from './copyMenu'
 import { InlineNameInput, NewFileRow } from './InlineInputs'
-import { GOOGLE_STATUS_CHANGED, notifyGoogleStatusChanged } from '@renderer/utils/cloudEvents'
+import {
+  DRIVE_RENAMED,
+  GOOGLE_STATUS_CHANGED,
+  notifyGoogleStatusChanged
+} from '@renderer/utils/cloudEvents'
 
 const ROW_BASE =
   'flex h-[30px] w-full items-center gap-1.5 rounded-md pr-8 text-left text-[13px] text-text transition-colors group-hover/row:bg-bg-mute/60 focus:outline-none'
@@ -167,6 +171,25 @@ export function DriveSection({
       [keyOf(parent)]: { items: sortItems(fn(prev[keyOf(parent)]?.items ?? [])) }
     }))
   }
+
+  useEffect(() => {
+    const onRenamed = (e: Event): void => {
+      const { id, name } = (e as CustomEvent<{ id: string; name: string }>).detail
+      setListings((prev) =>
+        Object.fromEntries(
+          Object.entries(prev).map(([key, listing]) => [
+            key,
+            {
+              ...listing,
+              items: sortItems(listing.items.map((i) => (i.id === id ? { ...i, name } : i)))
+            }
+          ])
+        )
+      )
+    }
+    window.addEventListener(DRIVE_RENAMED, onRenamed)
+    return () => window.removeEventListener(DRIVE_RENAMED, onRenamed)
+  }, [])
 
   const toggleFolder = (item: DriveItem): void => {
     setSelectedFolder(item.id)
@@ -384,7 +407,6 @@ export function DriveSection({
                   type="button"
                   {...dropHandlers(item.folder ? item.id : parent)}
                   onClick={() => (item.folder ? toggleFolder(item) : void openItem(item))}
-                  onContextMenu={(e) => e.preventDefault()}
                   aria-current={isActive(item) ? 'page' : undefined}
                   className={`${ROW_BASE} ${isActive(item) ? '!bg-bg-mute font-medium' : ''} ${
                     item.folder && dropTarget === item.id
@@ -539,11 +561,6 @@ export function DriveSection({
             if (e.target === e.currentTarget) {
               setSelectedFolder(null)
             }
-          }}
-          onContextMenu={(e) => {
-            if (e.defaultPrevented || !connected) return
-            e.preventDefault()
-            setRootMenu({ x: e.clientX, y: e.clientY })
           }}
         >
           {connected === false ? (

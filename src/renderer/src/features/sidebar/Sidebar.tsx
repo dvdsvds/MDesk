@@ -215,11 +215,6 @@ export const Sidebar = forwardRef<SidebarHandle, SidebarProps>(function Sidebar(
     runCommand
   }))
 
-  const handleContextMenu = (e: React.MouseEvent, node: TreeNode): void => {
-    e.preventDefault()
-    setContextMenu({ x: e.clientX, y: e.clientY, node })
-  }
-
   const ctx: RowContext = {
     activeFilePath,
     selectedFolderPath,
@@ -243,7 +238,6 @@ export const Sidebar = forwardRef<SidebarHandle, SidebarProps>(function Sidebar(
     onCancelNewFolder: () => setNewFolderIn(null),
     onCommitNewFile: commitNewFile,
     onCancelNewFile: () => setNewFileIn(null),
-    onContextMenu: handleContextMenu,
     onMenuAt: (node, x, y) => setContextMenu({ x, y, node }),
     onDragStart: (e, node) => {
       e.dataTransfer.setData('text/plain', node.path)

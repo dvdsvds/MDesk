@@ -15,6 +15,9 @@ const ROW =
 const ROW_BTN =
   'rounded px-1.5 py-0.5 text-[11px] text-text-tertiary opacity-0 transition-opacity hover:bg-bg-mute hover:text-text group-hover/tpl:opacity-100'
 
+const MORE_BTN =
+  'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[5px] text-text-tertiary outline-none hover:bg-bg-mute hover:text-text'
+
 export function TemplateSection({
   onInsert,
   onCreateNote
@@ -65,11 +68,7 @@ export function TemplateSection({
           onKeyDown={(e) => {
             if (e.key === 'Enter') setEditing({ template: t, isNew: false })
           }}
-          onContextMenu={(e) => {
-            e.preventDefault()
-            setMenu({ x: e.clientX, y: e.clientY, template: t })
-          }}
-          title="클릭: 편집, 우클릭: 메뉴"
+          title="클릭: 편집"
           className={ROW}
         >
           <span className="truncate">{t.name}</span>
@@ -82,6 +81,23 @@ export function TemplateSection({
             className={`ml-auto shrink-0 ${ROW_BTN}`}
           >
             넣기
+          </button>
+          <button
+            type="button"
+            aria-label={`${t.name} 메뉴`}
+            title="메뉴"
+            onClick={(e) => {
+              e.stopPropagation()
+              const r = e.currentTarget.getBoundingClientRect()
+              setMenu({ x: r.left, y: r.bottom + 4, template: t })
+            }}
+            className={MORE_BTN}
+          >
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+              <circle cx="3.5" cy="8" r="1.3" />
+              <circle cx="8" cy="8" r="1.3" />
+              <circle cx="12.5" cy="8" r="1.3" />
+            </svg>
           </button>
         </div>
       ))}

@@ -8,12 +8,14 @@ export function NoteTitleInput({
   filePath,
   label,
   readOnly,
+  rename,
   onRenamed,
   onError
 }: {
   filePath: string | null
   label: string
   readOnly?: boolean
+  rename?: (filePath: string, fileName: string) => Promise<string>
   onRenamed: (oldPath: string, newPath: string) => void
   onError: (message: string) => void
 }): React.JSX.Element {
@@ -37,11 +39,17 @@ export function NoteTitleInput({
     }
     const { ext } = splitName(fileNameOf(filePath))
     try {
-      const newPath = await window.api.workspace.renameEntry(filePath, next + ext)
+      const newPath = rename
+        ? await rename(filePath, next + ext)
+        : await window.api.workspace.renameEntry(filePath, next + ext)
       onRenamed(filePath, newPath)
-    } catch {
+    } catch (e) {
       setValue(base)
-      onError('이름을 변경할 수 없습니다. 같은 이름의 파일이 있는지 확인하십시오.')
+      onError(
+        rename && e instanceof Error
+          ? e.message
+          : '이름을 변경할 수 없습니다. 같은 이름의 파일이 있는지 확인하십시오.'
+      )
     }
   }
 

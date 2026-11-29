@@ -27,7 +27,6 @@ export interface RowContext {
   onCancelNewFolder: () => void
   onCommitNewFile: (dirPath: string, name: string) => void
   onCancelNewFile: () => void
-  onContextMenu: (e: React.MouseEvent, node: TreeNode) => void
   onMenuAt: (node: TreeNode, x: number, y: number) => void
   onDragStart: (e: React.DragEvent, node: TreeNode) => void
   onDragEnd: () => void
@@ -126,7 +125,6 @@ export function TreeRow({
           onDragEnd={ctx.onDragEnd}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => ctx.onDrop(e, node.path)}
-          onContextMenu={(e) => ctx.onContextMenu(e, node)}
           className={`group/row relative flex items-center ${ctx.draggingPath === node.path ? 'opacity-40' : ''}`}
         >
           {ctx.editingPath === node.path ? (
@@ -237,7 +235,6 @@ export function TreeRow({
         draggable
         onDragStart={(e) => ctx.onDragStart(e, node)}
         onDragEnd={ctx.onDragEnd}
-        onContextMenu={(e) => ctx.onContextMenu(e, node)}
         onClick={() => ctx.onOpenFile(node.path)}
         aria-current={isActive ? 'page' : undefined}
         className={`${ROW_BASE} ${

@@ -846,6 +846,16 @@ export function renameGithubFile(
   return { ok: true, from, to, path: next }
 }
 
+/** 로컬 사본 경로로 GitHub 파일 이름을 바꾼다 */
+export function renameGithubCopy(
+  localPath: string,
+  name: string
+): GithubResult<{ from: string; to: string; path: string }> {
+  const parts = relative(cacheRoot(), localPath).split(sep)
+  if (parts.length < 2 || parts[0] === '..') return { ok: false, error: '파일을 찾지 못했습니다.' }
+  return renameGithubFile(parts[0], parts.slice(1).join('/'), name)
+}
+
 /** 연결 폴더 안 파일의 내용 */
 export function readGithubFile(id: string, path: string): Buffer {
   const link = readLinks().find((l) => l.id === id)
