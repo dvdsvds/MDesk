@@ -4,11 +4,11 @@
   --code-operator: var(--color-text-secondary);
 }
 .cm-line.cm-codeblock {
-  margin-left: auto;
+  margin-left: 0;
   margin-right: auto;
-  max-width: 98%;
+  max-width: 99%;
   background: var(--color-bg-soft);
-  padding-left: 14px !important;
+  padding-left: 2px !important;
   padding-right: 14px !important;
 }
 .cm-line.cm-codeblock-first {

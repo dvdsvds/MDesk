@@ -1,8 +1,8 @@
 import type { ViewMode } from '../stores/settingsStore'
 
 const ICON_PROPS = {
-  width: 16,
-  height: 16,
+  width: 18,
+  height: 18,
   viewBox: '0 0 24 24',
   fill: 'none',
   stroke: 'currentColor',
@@ -62,7 +62,7 @@ export function ViewModeSwitch({
           onClick={() => onChange(mode)}
           title={shortcuts?.[mode] ? `${label} (${shortcuts[mode]})` : label}
           aria-pressed={value === mode}
-          className={`flex h-6 w-9 items-center justify-center rounded-md transition-colors ${
+          className={`flex h-7 w-11 items-center justify-center rounded-md transition-colors ${
             value === mode
               ? 'bg-accent/20 text-accent'
               : 'text-text-secondary hover:bg-bg-mute hover:text-text'

@@ -158,9 +158,9 @@
   border-radius: 0 !important;
 }
 .cm-line.cm-codeblock.cm-sel-line {
-  margin-left: auto;
+  margin-left: 0;
   margin-right: auto;
-  padding-left: 14px !important;
+  padding-left: 2px !important;
   width: auto;
 }
 .tq-grid.tq-hot-col,

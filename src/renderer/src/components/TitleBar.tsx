@@ -20,12 +20,12 @@ export function WindowControls(): React.JSX.Element {
   }, [])
 
   return (
-    <div className="titlebar-no-drag flex h-9 items-center gap-0.5 px-1.5">
+    <div className="titlebar-no-drag flex h-full items-stretch">
       <button
         type="button"
         onClick={() => void window.api.window.minimize()}
         title="최소화"
-        className="flex h-7 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-bg-mute hover:text-text"
+        className="flex aspect-square items-center justify-center text-text-secondary transition-colors hover:bg-bg-mute hover:text-text"
       >
         <WindowMinimizeIcon />
       </button>
@@ -33,7 +33,7 @@ export function WindowControls(): React.JSX.Element {
         type="button"
         onClick={() => void window.api.window.toggleMaximize()}
         title={isMaximized ? '이전 크기로' : '최대화'}
-        className="flex h-7 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-bg-mute hover:text-text"
+        className="flex aspect-square items-center justify-center text-text-secondary transition-colors hover:bg-bg-mute hover:text-text"
       >
         {isMaximized ? <WindowRestoreIcon /> : <WindowMaximizeIcon />}
       </button>
@@ -41,7 +41,7 @@ export function WindowControls(): React.JSX.Element {
         type="button"
         onClick={() => void window.api.window.close()}
         aria-label="닫기"
-        className="flex h-7 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-[#e81123] hover:text-white"
+        className="flex aspect-square items-center justify-center text-text-secondary transition-colors hover:bg-[#e81123] hover:text-white"
       >
         <WindowCloseIcon />
       </button>

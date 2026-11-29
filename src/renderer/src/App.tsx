@@ -25,6 +25,7 @@ import { TocPanel } from './components/TocPanel'
 import { toggleTaskAtLine } from './utils/tasks'
 import { WindowControls } from './components/TitleBar'
 import { NoteTitleInput } from './components/NoteTitleInput'
+import closeIcon from './icons/tb-close.svg?raw'
 import { useAppliedTheme } from './stores/useAppliedTheme'
 import { useAppliedFonts } from './stores/useAppliedFonts'
 import { useAppliedZoom } from './stores/useAppliedZoom'
@@ -705,7 +706,10 @@ function App(): React.JSX.Element {
           />
         </div>
       )}
-      <div className="titlebar-no-drag ml-auto" onDoubleClick={(e) => e.stopPropagation()}>
+      <div
+        className="titlebar-no-drag -mr-2 ml-auto self-stretch"
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
         <WindowControls />
       </div>
     </div>
@@ -714,13 +718,23 @@ function App(): React.JSX.Element {
   const isDriveCopy = !!activeTab?.filePath && DRIVE_COPY_RE.test(activeTab.filePath)
   const noteHeader = activeTab ? (
     <>
-      <div className="shrink-0 border-b border-border px-4 py-2.5">
-        <NoteTitleInput
-          filePath={activeTab.filePath}
-          label={tabLabel(activeTab)}
-          readOnly={isDriveCopy || activeTab.missing}
-          onRenamed={handleEntryRenamed}
-          onError={(message) => pushToast({ kind: 'info', message })}
+      <div className="flex shrink-0 items-stretch border-b border-border">
+        <div className="min-w-0 flex-1 px-4 py-1.5">
+          <NoteTitleInput
+            filePath={activeTab.filePath}
+            label={tabLabel(activeTab)}
+            readOnly={isDriveCopy || activeTab.missing}
+            onRenamed={handleEntryRenamed}
+            onError={(message) => pushToast({ kind: 'info', message })}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => tabClose.requestClose(activeTab.id)}
+          aria-label="파일 닫기"
+          data-tip="파일 닫기"
+          className="flex aspect-square shrink-0 items-center justify-center text-text-tertiary [box-shadow:inset_1px_0_0_var(--color-border)] hover:[box-shadow:none] transition-colors hover:bg-[#e81123] hover:text-white [&>svg]:h-3.5 [&>svg]:w-3.5"
+          dangerouslySetInnerHTML={{ __html: closeIcon }}
         />
       </div>
       {tagBarPath && (
