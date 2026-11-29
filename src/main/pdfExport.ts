@@ -3,6 +3,7 @@ import { promises as fs } from 'fs'
 import { dirname, join, resolve, sep } from 'path'
 import { pathToFileURL } from 'url'
 import { randomUUID } from 'crypto'
+import { isInsideExportDir } from './workspace/pickedDirs'
 
 const MAX_BYTES = 20 * 1024 * 1024
 const CSP =
@@ -90,6 +91,7 @@ export function registerPdfExport(getWindow: () => BrowserWindow | null): void {
       if (payload.html.length + payload.css.length > MAX_BYTES) {
         return { ok: false, error: '문서가 너무 큽니다' }
       }
+      if (!isInsideExportDir(payload.pdfDir)) return { ok: false, error: '잘못된 경로입니다' }
       const root = resolve(payload.pdfDir)
       const destPath = resolve(root, payload.relPath)
       if (!destPath.startsWith(root + sep)) return { ok: false, error: '잘못된 경로입니다' }

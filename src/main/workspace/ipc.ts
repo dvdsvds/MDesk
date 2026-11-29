@@ -2,7 +2,14 @@ import { app, clipboard, dialog, ipcMain, shell, type BrowserWindow } from 'elec
 import { existsSync, statSync } from 'fs'
 import { mkdir } from 'fs/promises'
 import { basename, dirname, extname, join } from 'path'
-import { getHistoryDir, getRootDir } from './paths'
+import { assertInsideRoot, getHistoryDir, getRootDir } from './paths'
+import {
+  isExportDir,
+  isInsideExportDir,
+  isPickedDir,
+  rememberExportDir,
+  rememberPickedDir
+} from './pickedDirs'
 import { buildTree } from './tree'
 import {
   readNote,
@@ -78,8 +85,6 @@ function saveNote({ filePath, content }: SaveNoteArgs): SaveNoteResult {
   onGithubNoteSaved(filePath)
   return { filePath, renamed: false }
 }
-
-const preparedExportDirs = new Set<string>()
 
 export function registerWorkspaceIpc(getWindow: () => BrowserWindow | null): void {
   ipcMain.handle('workspace:getRootDir', () => getRootDir())
@@ -166,11 +171,12 @@ export function registerWorkspaceIpc(getWindow: () => BrowserWindow | null): voi
       ? await dialog.showOpenDialog(window, options)
       : await dialog.showOpenDialog(options)
     if (result.canceled || result.filePaths.length === 0) return null
+    rememberPickedDir(result.filePaths[0])
     return result.filePaths[0]
   })
   ipcMain.handle('workspace:hasRootMainNote', () => existsSync(join(getRootDir(), 'main.md')))
   ipcMain.handle('workspace:checkExportLinks', (_event, folderPath: string) =>
-    checkExportLinks(getRootDir(), folderPath)
+    checkExportLinks(getRootDir(), assertInsideRoot(folderPath))
   )
   ipcMain.handle('workspace:exportFolder', async (_event, opts: ExportOptions) => {
     let timer: NodeJS.Timeout | undefined
@@ -178,21 +184,24 @@ export function registerWorkspaceIpc(getWindow: () => BrowserWindow | null): voi
       timer = setTimeout(() => reject(new Error('timeout')), 120000)
     })
     try {
-      return await Promise.race([exportFolder(getRootDir(), opts), timeout])
+      if (!isInsideExportDir(opts.destDir)) throw new Error('허용되지 않은 경로입니다.')
+      const folderPath = assertInsideRoot(opts.folderPath)
+      return await Promise.race([exportFolder(getRootDir(), { ...opts, folderPath }), timeout])
     } finally {
       clearTimeout(timer)
     }
   })
   ipcMain.handle('workspace:listPdfNotes', (_event, folderPath: string) =>
-    listPdfNotes(getRootDir(), folderPath)
+    listPdfNotes(getRootDir(), assertInsideRoot(folderPath))
   )
   ipcMain.handle('workspace:openPath', async (_event, targetPath: string) => {
-    if (!preparedExportDirs.has(targetPath)) return '허용되지 않은 경로입니다.'
+    if (!isExportDir(targetPath)) return '허용되지 않은 경로입니다.'
     return shell.openPath(targetPath)
   })
   ipcMain.handle(
     'workspace:prepareExport',
     async (_event, parentDir: string, name: string, md: boolean, pdf: boolean) => {
+      if (!isPickedDir(parentDir)) return { ok: false as const, error: 'invalid' as const }
       const clean = String(name).trim()
       if (!clean || clean === '.' || clean === '..' || /[\\/:*?"<>|]/.test(clean)) {
         return { ok: false as const, error: 'invalid' as const }
@@ -211,7 +220,7 @@ export function registerWorkspaceIpc(getWindow: () => BrowserWindow | null): voi
       } catch {
         return { ok: false as const, error: 'denied' as const }
       }
-      preparedExportDirs.add(baseDir)
+      rememberExportDir(baseDir)
       return { ok: true as const, baseDir, mdDir, pdfDir }
     }
   )
@@ -236,9 +245,12 @@ export function registerWorkspaceIpc(getWindow: () => BrowserWindow | null): voi
       ? await dialog.showOpenDialog(window, options)
       : await dialog.showOpenDialog(options)
     if (result.canceled || result.filePaths.length === 0) return null
+    rememberPickedDir(result.filePaths[0])
     return result.filePaths[0]
   })
   ipcMain.handle('workspace:setHistoryDir', (_event, dir: string | null) => {
+    if (dir !== null && !isPickedDir(dir))
+      return { ok: false as const, error: '허용되지 않은 경로입니다.' }
     try {
       return { ok: true as const, path: changeHistoryDir(dir) }
     } catch (e) {

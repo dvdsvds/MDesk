@@ -320,8 +320,19 @@ function blobSha(content: Buffer): string {
   return createHash('sha1').update(`blob ${content.length}\0`).update(content).digest('hex')
 }
 
+/** 저장소 경로가 Windows에서도 안전한 조각으로만 이뤄졌는지 */
+function isSafeRepoPath(path: string): boolean {
+  return path
+    .split('/')
+    .every((p) => p !== '' && p !== '.' && p !== '..' && !/[\\:*?"<>|\p{Cc}]/u.test(p))
+}
+
 function localPathOf(link: GithubLink, path: string): string {
-  return join(linkDirOf(link.id), ...path.split('/'))
+  const base = linkDirOf(link.id)
+  const target = join(base, ...path.split('/'))
+  if (!isSafeRepoPath(path) || !target.startsWith(base + sep))
+    throw new Error('경로가 올바르지 않습니다.')
+  return target
 }
 
 function isChanged(link: GithubLink, path: string): boolean {
@@ -528,7 +539,13 @@ export async function browseGithubRepo(
     }
     const prefix = dir ? `${dir}/` : ''
     const files = entries
-      .filter((t) => t.type === 'blob' && t.path.startsWith(prefix) && MD_RE.test(t.path))
+      .filter(
+        (t) =>
+          t.type === 'blob' &&
+          t.path.startsWith(prefix) &&
+          MD_RE.test(t.path) &&
+          isSafeRepoPath(t.path)
+      )
       .map((t) => t.path)
       .sort((a, b) => a.localeCompare(b))
     return {
@@ -574,7 +591,7 @@ export async function addGithubLink(
       return { ok: false, error: '저장소 이름이 올바르지 않습니다.' }
     const prefix = dir ? `${dir}/` : ''
     const wanted = args.files.filter(
-      (f) => f.startsWith(prefix) && MD_RE.test(f) && !f.split('/').includes('..')
+      (f) => f.startsWith(prefix) && MD_RE.test(f) && isSafeRepoPath(f)
     )
     const links = readLinks()
     const id = `${owner}~${repo}~${branch}`.replace(/[^\w.~-]/g, '_')
@@ -768,8 +785,7 @@ export function createGithubEntry(
   const base = name.trim()
   if (!base || base === '.' || base === '..' || INVALID_NAME_RE.test(base))
     return { ok: false, error: '이름이 올바르지 않습니다.' }
-  if (parent.split('/').some((p) => p === '..' || p === '.'))
-    return { ok: false, error: '경로가 올바르지 않습니다.' }
+  if (parent && !isSafeRepoPath(parent)) return { ok: false, error: '경로가 올바르지 않습니다.' }
   const fileName = kind === 'file' && !MD_RE.test(base) ? `${base}.md` : base
   const path = parent ? `${parent}/${fileName}` : fileName
   const localPath = localPathOf(link, path)
@@ -842,7 +858,7 @@ export function writeGithubCopy(id: string, dir: string, name: string, content: 
   const link = readLinks().find((l) => l.id === id)
   if (!link) throw new Error('연결한 저장소를 찾지 못했습니다.')
   if (!MD_RE.test(name)) throw new Error('GitHub에는 md 파일만 복사할 수 있습니다.')
-  if (dir.split('/').some((p) => p === '..' || p === '.') || INVALID_NAME_RE.test(name))
+  if ((dir && !isSafeRepoPath(dir)) || INVALID_NAME_RE.test(name))
     throw new Error('경로가 올바르지 않습니다.')
   const dot = name.lastIndexOf('.')
   const stem = name.slice(0, dot)

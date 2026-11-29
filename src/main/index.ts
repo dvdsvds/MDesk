@@ -26,6 +26,13 @@ protocol.registerSchemesAsPrivileged([
 
 const devServerUrl = process.env['ELECTRON_RENDERER_URL']
 
+/** 코드 실행 Worker가 외부로 요청하지 못하게 하는 CSP */
+const WORKER_CSP: Record<string, string> = {
+  'js-worker.js': "default-src 'none'; script-src 'unsafe-eval'",
+  'py-worker.js':
+    "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'"
+}
+
 let mainWindowRef: BrowserWindow | null = null
 let closeConfirmed = true
 
@@ -233,9 +240,10 @@ app.whenReady().then(() => {
       if (target !== rendererRoot && !target.startsWith(rendererRoot + sep))
         return new Response(null, { status: 403 })
       const res = await net.fetch(pathToFileURL(target).href)
-      if (basename(target) !== 'js-worker.js') return res
+      const csp = WORKER_CSP[basename(target)]
+      if (!csp) return res
       const headers = new Headers(res.headers)
-      headers.set('Content-Security-Policy', "default-src 'none'; script-src 'unsafe-eval'")
+      headers.set('Content-Security-Policy', csp)
       return new Response(res.body, { status: res.status, headers })
     } catch {
       return new Response(null, { status: 404 })

@@ -1,6 +1,6 @@
 import { app } from 'electron'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
-import { join, resolve, sep } from 'path'
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'fs'
+import { basename, dirname, join, resolve, sep } from 'path'
 
 interface Config {
   rootDir: string
@@ -79,11 +79,33 @@ export function setHistoryDirConfig(dir: string | null): void {
   writeConfig({ historyDir: dir ?? undefined })
 }
 
+/** 가장 가까운 기존 상위 폴더의 실제 경로에 나머지 경로를 붙인 값 */
+function realPathOfNearest(p: string): string {
+  const rest: string[] = []
+  let cur = p
+  for (;;) {
+    try {
+      return join(realpathSync.native(cur), ...[...rest].reverse())
+    } catch {
+      const parent = dirname(cur)
+      if (parent === cur) return p
+      rest.push(basename(cur))
+      cur = parent
+    }
+  }
+}
+
+function isInside(child: string, parent: string): boolean {
+  return child === parent || child.startsWith(parent + sep)
+}
+
 export function assertInsideRoot(target: string): string {
-  const root = getRootDir()
   const resolvedTarget = resolve(target)
-  const resolvedRoot = resolve(root)
-  if (resolvedTarget !== resolvedRoot && !resolvedTarget.startsWith(resolvedRoot + sep)) {
+  const resolvedRoot = resolve(getRootDir())
+  if (
+    !isInside(resolvedTarget, resolvedRoot) ||
+    !isInside(realPathOfNearest(resolvedTarget), realPathOfNearest(resolvedRoot))
+  ) {
     throw new Error(`허용되지 않은 경로입니다: ${target}`)
   }
   return resolvedTarget
