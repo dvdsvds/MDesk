@@ -21,6 +21,8 @@ import { TagSection } from './TagSection'
 import { TemplateSection } from './TemplateSection'
 import { DriveSection } from './DriveSection'
 import { GithubSection } from './GithubSection'
+import { SidebarViewMenu } from './SidebarViewMenu'
+import { CopyDialog } from './CopyDialog'
 import { OnlineDot } from './OnlineDot'
 import type { NoteTemplate } from '../../utils/noteTemplate'
 import { useSettingsStore } from '@renderer/stores/settingsStore'
@@ -45,6 +47,7 @@ interface SidebarProps {
   onInsertTemplate: (template: NoteTemplate) => void
   onCreateFromTemplate: (template: NoteTemplate) => void
   onOpenSearch: () => void
+  onBeforeViewChange: () => Promise<void>
   className?: string
   style?: React.CSSProperties
 }
@@ -95,6 +98,7 @@ export const Sidebar = forwardRef<SidebarHandle, SidebarProps>(function Sidebar(
     onInsertTemplate,
     onCreateFromTemplate,
     onOpenSearch,
+    onBeforeViewChange,
     className,
     style
   }: SidebarProps,
@@ -114,11 +118,9 @@ export const Sidebar = forwardRef<SidebarHandle, SidebarProps>(function Sidebar(
   const shortcuts = useSettingsStore((s) => s.shortcuts)
   const tagsOpen = useSettingsStore((s) => s.tagsSectionOpen)
   const setTagsOpen = useSettingsStore((s) => s.setTagsSectionOpen)
-  const driveOpen = useSettingsStore((s) => s.driveSectionOpen)
-  const setDriveOpen = useSettingsStore((s) => s.setDriveSectionOpen)
-  const githubOpen = useSettingsStore((s) => s.githubSectionOpen)
-  const setGithubOpen = useSettingsStore((s) => s.setGithubSectionOpen)
   const templatesOpen = useSettingsStore((s) => s.templatesSectionOpen)
+  const view = useSettingsStore((s) => s.sidebarView)
+  const setView = useSettingsStore((s) => s.setSidebarView)
   const setTemplatesOpen = useSettingsStore((s) => s.setTemplatesSectionOpen)
 
   const {
@@ -279,6 +281,13 @@ export const Sidebar = forwardRef<SidebarHandle, SidebarProps>(function Sidebar(
     >
       <div className="titlebar-drag flex h-11 shrink-0 items-center gap-1.5 pl-3.5 pr-2">
         <AppLogoMark size={20} />
+        <SidebarViewMenu
+          value={view}
+          onChange={(next) => {
+            if (next === view) return
+            void onBeforeViewChange().then(() => setView(next))
+          }}
+        />
       </div>
       <div className="shrink-0 px-2.5 pb-2">
         <button
@@ -291,114 +300,139 @@ export const Sidebar = forwardRef<SidebarHandle, SidebarProps>(function Sidebar(
           <kbd className="ml-auto font-sans text-[11px] text-text-tertiary">{shortcuts.search}</kbd>
         </button>
       </div>
-      <div className={`flex min-h-0 flex-col ${filesOpen ? 'flex-1' : 'shrink-0'}`}>
-        <div className="flex h-9 shrink-0 items-center justify-between pl-2 pr-2">
-          <SectionHeader
-            label="내 컴퓨터"
-            open={filesOpen}
-            onToggle={() => setFilesOpen(!filesOpen)}
-          />
-          <button
-            type="button"
-            aria-label="내 컴퓨터 메뉴"
-            title="메뉴"
-            disabled={!rootDir}
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect()
-              setRootMenu({ x: r.left, y: r.bottom + 4 })
-            }}
-            className="mr-1 flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-text-tertiary outline-none hover:bg-bg-mute hover:text-text disabled:opacity-30"
-          >
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-              <circle cx="3.5" cy="8" r="1.3" />
-              <circle cx="8" cy="8" r="1.3" />
-              <circle cx="12.5" cy="8" r="1.3" />
-            </svg>
-          </button>
-        </div>
-        {filesOpen && (
-          <div
-            className="flex-1 overflow-auto px-2 pb-2"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) {
-                setFocusedPath(null)
-                setHighlightOff(true)
-                setShowRing(false)
-                if (rootDir) onSelectFolder(rootDir)
-                e.currentTarget.parentElement?.parentElement?.focus()
-              }
-            }}
-          >
-            {newFolderIn === rootDir && rootDir && (
-              <div
-                className="flex h-[30px] w-full items-center gap-1.5 pr-2"
-                style={{ paddingLeft: 6 }}
+      <div key={view} className="sidebar-view-in flex min-h-0 flex-1 flex-col">
+        {view === 'local' && (
+          <div className={`flex min-h-0 flex-col ${filesOpen ? 'flex-1' : 'shrink-0'}`}>
+            <div className="flex h-9 shrink-0 items-center justify-between pl-2 pr-2">
+              <SectionHeader
+                label="내 컴퓨터"
+                open={filesOpen}
+                onToggle={() => setFilesOpen(!filesOpen)}
+              />
+              <button
+                type="button"
+                aria-label="내 컴퓨터 메뉴"
+                title="메뉴"
+                disabled={!rootDir}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect()
+                  setRootMenu({ x: r.left, y: r.bottom + 4 })
+                }}
+                className="mr-1 flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-text-tertiary outline-none hover:bg-bg-mute hover:text-text disabled:opacity-30"
               >
-                <span className="w-3.5 shrink-0" />
-                <FileTypeIcon name="" kind="folder" />
-                <InlineNameInput
-                  initialValue=""
-                  onCommit={(value) => commitNewFolder(rootDir, value)}
-                  onCancel={() => setNewFolderIn(null)}
-                  paddingLeft={0}
-                  inline
-                />
+                <svg
+                  aria-hidden="true"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 16 16"
+                  fill="currentColor"
+                >
+                  <circle cx="3.5" cy="8" r="1.3" />
+                  <circle cx="8" cy="8" r="1.3" />
+                  <circle cx="12.5" cy="8" r="1.3" />
+                </svg>
+              </button>
+            </div>
+            {filesOpen && (
+              <div
+                className="flex-1 overflow-auto px-2 pb-2"
+                onMouseDown={(e) => {
+                  if (e.target === e.currentTarget) {
+                    setFocusedPath(null)
+                    setHighlightOff(true)
+                    setShowRing(false)
+                    if (rootDir) onSelectFolder(rootDir)
+                    e.currentTarget.closest<HTMLElement>('[tabindex="-1"]')?.focus()
+                  }
+                }}
+              >
+                {newFolderIn === rootDir && rootDir && (
+                  <div
+                    className="flex h-[30px] w-full items-center gap-1.5 pr-2"
+                    style={{ paddingLeft: 6 }}
+                  >
+                    <span className="w-3.5 shrink-0" />
+                    <FileTypeIcon name="" kind="folder" />
+                    <InlineNameInput
+                      initialValue=""
+                      onCommit={(value) => commitNewFolder(rootDir, value)}
+                      onCancel={() => setNewFolderIn(null)}
+                      paddingLeft={0}
+                      inline
+                    />
+                  </div>
+                )}
+                {newFileIn === rootDir && rootDir && (
+                  <NewFileRow
+                    paddingLeft={26}
+                    onCommit={(value) => commitNewFile(rootDir, value)}
+                    onCancel={() => setNewFileIn(null)}
+                  />
+                )}
+                {tree.map((node) => (
+                  <TreeRow key={node.path} node={node} depth={0} ctx={ctx} />
+                ))}
               </div>
             )}
-            {newFileIn === rootDir && rootDir && (
-              <NewFileRow
-                paddingLeft={26}
-                onCommit={(value) => commitNewFile(rootDir, value)}
-                onCancel={() => setNewFileIn(null)}
-              />
-            )}
-            {tree.map((node) => (
-              <TreeRow key={node.path} node={node} depth={0} ctx={ctx} />
-            ))}
           </div>
         )}
-      </div>
-      <DriveSection
-        open={driveOpen}
-        onToggle={() => setDriveOpen(!driveOpen)}
-        onOpenFile={onOpenFile}
-        draggingLocalPath={draggingPath}
-        dirtyFilePaths={dirtyFilePaths}
-        onLocalMoved={finishMoveToDrive}
-        activeFilePath={activeFilePath}
-      />
-      <GithubSection
-        open={githubOpen}
-        onToggle={() => setGithubOpen(!githubOpen)}
-        onOpenFile={onOpenFile}
-        activeFilePath={activeFilePath}
-        dirtyFilePaths={dirtyFilePaths}
-      />
-      <div
-        className="flex min-h-0 flex-col overflow-hidden border-t border-border transition-[flex-grow] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]"
-        style={{ flexGrow: tagsOpen ? 1 : 0, flexShrink: 1, flexBasis: SECTION_HEADER_BASIS }}
-      >
-        <div className="flex h-9 shrink-0 items-center pl-2 pr-2">
-          <SectionHeader label="태그" open={tagsOpen} onToggle={() => setTagsOpen(!tagsOpen)} />
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto pb-2" inert={!tagsOpen}>
-          <TagSection tree={tree} activeFilePath={activeFilePath} onOpenFile={onOpenFile} />
-        </div>
-      </div>
-      <div
-        className="flex min-h-0 flex-col overflow-hidden border-t border-border transition-[flex-grow] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]"
-        style={{ flexGrow: templatesOpen ? 1 : 0, flexShrink: 1, flexBasis: SECTION_HEADER_BASIS }}
-      >
-        <div className="flex h-9 shrink-0 items-center pl-2 pr-2">
-          <SectionHeader
-            label="템플릿"
-            open={templatesOpen}
-            onToggle={() => setTemplatesOpen(!templatesOpen)}
+        {view === 'drive' && (
+          <DriveSection
+            onOpenFile={onOpenFile}
+            draggingLocalPath={draggingPath}
+            dirtyFilePaths={dirtyFilePaths}
+            onLocalMoved={finishMoveToDrive}
+            activeFilePath={activeFilePath}
           />
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto pb-2" inert={!templatesOpen}>
-          <TemplateSection onInsert={onInsertTemplate} onCreateNote={onCreateFromTemplate} />
-        </div>
+        )}
+        {view === 'github' && (
+          <GithubSection
+            onOpenFile={onOpenFile}
+            onEntryDeleted={onEntryDeleted}
+            onEntryRenamed={onEntryRenamed}
+            onBeforeSwitch={onBeforeViewChange}
+            activeFilePath={activeFilePath}
+            dirtyFilePaths={dirtyFilePaths}
+          />
+        )}
+        {view === 'local' && (
+          <>
+            <div
+              className="flex min-h-0 flex-col overflow-hidden border-t border-border transition-[flex-grow] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]"
+              style={{ flexGrow: tagsOpen ? 1 : 0, flexShrink: 1, flexBasis: SECTION_HEADER_BASIS }}
+            >
+              <div className="flex h-9 shrink-0 items-center pl-2 pr-2">
+                <SectionHeader
+                  label="태그"
+                  open={tagsOpen}
+                  onToggle={() => setTagsOpen(!tagsOpen)}
+                />
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto pb-2" inert={!tagsOpen}>
+                <TagSection tree={tree} activeFilePath={activeFilePath} onOpenFile={onOpenFile} />
+              </div>
+            </div>
+            <div
+              className="flex min-h-0 flex-col overflow-hidden border-t border-border transition-[flex-grow] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]"
+              style={{
+                flexGrow: templatesOpen ? 1 : 0,
+                flexShrink: 1,
+                flexBasis: SECTION_HEADER_BASIS
+              }}
+            >
+              <div className="flex h-9 shrink-0 items-center pl-2 pr-2">
+                <SectionHeader
+                  label="템플릿"
+                  open={templatesOpen}
+                  onToggle={() => setTemplatesOpen(!templatesOpen)}
+                />
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto pb-2" inert={!templatesOpen}>
+                <TemplateSection onInsert={onInsertTemplate} onCreateNote={onCreateFromTemplate} />
+              </div>
+            </div>
+          </>
+        )}
       </div>
       <div className="mt-auto flex h-10 shrink-0 items-center gap-0.5 border-t border-border px-2">
         <OnlineDot />
@@ -444,6 +478,7 @@ export const Sidebar = forwardRef<SidebarHandle, SidebarProps>(function Sidebar(
           onClose={() => setRootMenu(null)}
         />
       )}
+      <CopyDialog tree={tree} rootDir={rootDir} />
       {contextMenu && (
         <ContextMenu
           x={contextMenu.x}

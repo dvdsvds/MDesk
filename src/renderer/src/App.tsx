@@ -235,6 +235,17 @@ function App(): React.JSX.Element {
     [markSaved]
   )
 
+  /** 사이드바 화면을 바꾸기 전에 열린 파일을 저장하고 닫는다. 저장하지 못한 파일은 열어 둔다 */
+  const closeTabsForViewChange = useCallback(async (): Promise<void> => {
+    for (const tab of useTabsStore.getState().tabs) {
+      if (tab.dirty && tab.filePath && !tab.missing) await saveTab(tab.id)
+    }
+    const left = useTabsStore.getState().tabs.filter((t) => t.dirty)
+    for (const tab of useTabsStore.getState().tabs) if (!tab.dirty) closeTab(tab.id)
+    if (left.length > 0)
+      pushToast({ kind: 'info', message: '저장하지 못한 파일은 닫지 않았습니다.' })
+  }, [saveTab, closeTab, pushToast])
+
   const saveActiveTab = useCallback((): void => {
     const id = useTabsStore.getState().activeTabId
     if (id) void saveTab(id)
@@ -774,6 +785,7 @@ function App(): React.JSX.Element {
                   onOpenAtLine={handleOpenAtLine}
                   onOpenSettings={() => setSettingsOpen(true)}
                   onOpenSearch={() => setSearchOpen(true)}
+                  onBeforeViewChange={closeTabsForViewChange}
                   selectedFolderPath={selectedFolderPath}
                   onSelectFolder={setSelectedFolderPath}
                   onInsertTemplate={handleInsertTemplate}

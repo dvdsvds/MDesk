@@ -54,9 +54,7 @@ export function DialogIcon({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <span
-      className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${TONE[tone]}`}
-    >
+    <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${TONE[tone]}`}>
       {children}
     </span>
   )
@@ -70,6 +68,7 @@ interface DialogHeaderProps {
   tone?: DialogTone
   after?: React.ReactNode
   rawIcon?: boolean
+  compact?: boolean
 }
 
 export function DialogHeader({
@@ -79,11 +78,16 @@ export function DialogHeader({
   danger,
   tone,
   after,
-  rawIcon
+  rawIcon,
+  compact
 }: DialogHeaderProps): React.JSX.Element {
   return (
-    <div className="flex items-center gap-3 px-7 pt-7">
-      {rawIcon ? icon : <DialogIcon tone={tone ?? (danger ? 'danger' : 'accent')}>{icon}</DialogIcon>}
+    <div className={`flex items-center gap-3 ${compact ? 'px-5 pt-5' : 'px-7 pt-7'}`}>
+      {rawIcon ? (
+        icon
+      ) : (
+        <DialogIcon tone={tone ?? (danger ? 'danger' : 'accent')}>{icon}</DialogIcon>
+      )}
       <div className="min-w-0">
         <h2 className="text-[17px] font-semibold text-text">{title}</h2>
         {subtitle && <p className="mt-px truncate text-[12.5px] text-text-tertiary">{subtitle}</p>}
@@ -93,13 +97,33 @@ export function DialogHeader({
   )
 }
 
-export function DialogBody({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <div className="flex flex-col gap-4 px-7 pt-4">{children}</div>
+export function DialogBody({
+  children,
+  compact
+}: {
+  children: React.ReactNode
+  compact?: boolean
+}): React.JSX.Element {
+  return (
+    <div className={`flex flex-col ${compact ? 'gap-3 px-5 pt-3' : 'gap-4 px-7 pt-4'}`}>
+      {children}
+    </div>
+  )
 }
 
 /** 아래 버튼 줄. 버튼은 같은 너비로 나란히 놓는다. */
-export function DialogFooter({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <div className="flex gap-2 px-7 pb-6 pt-6 [&>*]:flex-1">{children}</div>
+export function DialogFooter({
+  children,
+  compact
+}: {
+  children: React.ReactNode
+  compact?: boolean
+}): React.JSX.Element {
+  return (
+    <div className={`flex gap-2 [&>*]:flex-1 ${compact ? 'px-5 pb-5 pt-4' : 'px-7 pb-6 pt-6'}`}>
+      {children}
+    </div>
+  )
 }
 
 export const BTN_BASE =
@@ -126,19 +150,26 @@ export function MainButton({
   onClick,
   disabled,
   danger,
+  readableDisabled,
   children
 }: {
   onClick: () => void
   disabled?: boolean
   danger?: boolean
+  readableDisabled?: boolean
   children: React.ReactNode
 }): React.JSX.Element {
+  const base = danger ? BTN_DANGER : BTN_PRIMARY
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={danger ? BTN_DANGER : BTN_PRIMARY}
+      className={
+        readableDisabled
+          ? base.replace('disabled:opacity-40', 'disabled:bg-accent-soft disabled:text-accent')
+          : base
+      }
     >
       {children}
     </button>

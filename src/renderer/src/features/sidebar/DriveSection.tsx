@@ -11,8 +11,8 @@ import RenameIcon from '../../icons/ctx-rename.svg?react'
 import TrashIcon from '../../icons/ctx-trash.svg?react'
 import NewFileIcon from '../../icons/new-file.svg?react'
 import NewFolderIcon from '../../icons/new-folder.svg?react'
+import { copyMenuItem } from './copyMenu'
 import { InlineNameInput, NewFileRow } from './InlineInputs'
-import { SectionHeader } from './SectionHeader'
 import { GOOGLE_STATUS_CHANGED, notifyGoogleStatusChanged } from '@renderer/utils/cloudEvents'
 
 const ROW_BASE =
@@ -51,11 +51,7 @@ interface Listing {
 
 type Creating = { parent: string | null; kind: 'file' | 'folder' } | null
 
-const SECTION_HEADER_BASIS = '37px'
-
 interface Props {
-  open: boolean
-  onToggle: () => void
   onOpenFile: (filePath: string) => void
   draggingLocalPath: string | null
   dirtyFilePaths: string[]
@@ -66,8 +62,6 @@ interface Props {
 const keyOf = (id: string | null): string => id ?? ROOT
 
 export function DriveSection({
-  open,
-  onToggle,
   onOpenFile,
   draggingLocalPath,
   dirtyFilePaths,
@@ -129,7 +123,6 @@ export function DriveSection({
   }, [load])
 
   useEffect(() => {
-    if (!open) return
     let alive = true
     const run = (): void => {
       void window.api.cloud.getStatus().then((status) => {
@@ -145,7 +138,7 @@ export function DriveSection({
       alive = false
       window.removeEventListener(GOOGLE_STATUS_CHANGED, run)
     }
-  }, [open, applyList])
+  }, [applyList])
 
   const login = async (): Promise<void> => {
     setLoggingIn(true)
@@ -327,6 +320,9 @@ export function DriveSection({
       sepBefore: item.folder,
       onClick: () => setRenaming(item.id)
     },
+    ...(item.folder
+      ? []
+      : [copyMenuItem({ kind: 'drive', id: item.id, name: item.name }, item.name)]),
     {
       label: '삭제',
       icon: <TrashIcon width={15} height={15} />,
@@ -460,78 +456,133 @@ export function DriveSection({
   }
 
   const rootItems = listings[ROOT]?.items
+  const openInBrowser = async (): Promise<void> => {
+    const result = await window.api.drive.folderUrl()
+    if (result.ok) window.open(result.url, '_blank')
+    else report(result)
+  }
+
   return (
-    <div
-      className="group/drive flex min-h-0 flex-col overflow-hidden border-t border-border transition-[flex-grow] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]"
-      style={{ flexGrow: open ? 1 : 0, flexShrink: 1, flexBasis: SECTION_HEADER_BASIS }}
-    >
-      <div className="flex h-9 shrink-0 items-center justify-between pl-2 pr-2">
-        <SectionHeader label="Google Drive" open={open} onToggle={onToggle} />
-        <div className={`flex items-center gap-0.5 ${connected ? '' : 'invisible'}`}>
+    <div className="group/drive flex min-h-0 flex-1 flex-col">
+      {connected && email && (
+        <div className="flex shrink-0 gap-1.5 px-2.5 pb-2">
+          <div
+            title={email}
+            className="box-border flex h-8 min-w-0 flex-1 items-center rounded-lg border border-border bg-bg px-2.5 text-[13px] text-text"
+          >
+            <span className="truncate">{email}</span>
+          </div>
           <button
             type="button"
-            onClick={() => void reloadAll()}
-            title="새로고침"
-            disabled={!connected}
-            className={`${ICON_BTN} opacity-0 transition-opacity duration-150 group-focus-within/drive:opacity-100 group-hover/drive:opacity-100`}
+            aria-label="Google Drive에서 열기"
+            title="Google Drive에서 열기"
+            onClick={() => void openInBrowser()}
+            className="box-border flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-bg text-text-secondary outline-none transition-colors hover:border-border-strong hover:text-text"
           >
-            <span className="text-[14px] leading-none">↻</span>
+            <svg
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M7 17L17 7M8 7h9v9" />
+            </svg>
           </button>
         </div>
-      </div>
-      <div
-        className={`min-h-0 flex-1 overflow-auto px-2 pb-2 ${dropTarget === ROOT ? 'bg-accent-soft/40' : ''}`}
-        inert={!open}
-        {...dropHandlers(null)}
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) {
-            setSelectedFolder(null)
-          }
-        }}
-        onContextMenu={(e) => {
-          if (e.defaultPrevented || !connected) return
-          e.preventDefault()
-          setRootMenu({ x: e.clientX, y: e.clientY })
-        }}
-      >
-        {connected && email && (
-          <div title={email} className="truncate px-2 pb-1 text-[11.5px] text-text-tertiary">
-            {email}
-          </div>
-        )}
-        {connected === false ? (
-          <div className="px-2 py-1 text-[12.5px] text-text-tertiary">
-            Google Drive 연결을 위해 로그인이 필요합니다.
+      )}
+      <div className="flex min-h-0 flex-1 flex-col border-t border-border">
+        <div className="flex h-9 shrink-0 items-center justify-between pl-3 pr-2">
+          <span className="truncate text-[11px] font-medium tracking-wide text-text-tertiary">
+            Google Drive
+          </span>
+          <div className={`flex items-center gap-0.5 ${connected ? '' : 'invisible'}`}>
             <button
               type="button"
-              disabled={loggingIn}
-              onClick={() => void login()}
-              className="mt-2.5 flex h-8 w-full items-center justify-center rounded-lg bg-accent-soft text-[13px] font-medium text-accent outline-none hover:brightness-110 disabled:opacity-60"
+              onClick={() => void reloadAll()}
+              title="새로고침"
+              disabled={!connected}
+              className={`${ICON_BTN} opacity-0 transition-opacity duration-150 group-focus-within/drive:opacity-100 group-hover/drive:opacity-100`}
             >
-              {loggingIn ? '로그인하는 중…' : '로그인'}
+              <span className="text-[14px] leading-none">↻</span>
             </button>
-          </div>
-        ) : error ? (
-          <div className="px-2 py-1 text-[12.5px] text-text-tertiary">
-            {error}
             <button
               type="button"
-              onClick={() => void load(null)}
-              className="mt-2 block h-7 rounded-lg bg-bg-mute px-3 text-[12.5px] text-text-secondary outline-none hover:text-text"
+              aria-label="Google Drive 메뉴"
+              title="메뉴"
+              disabled={!connected}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect()
+                setRootMenu({ x: r.left, y: r.bottom + 4 })
+              }}
+              className="mr-1 flex h-[22px] w-[22px] items-center justify-center rounded-[5px] text-text-tertiary outline-none hover:bg-bg-mute hover:text-text disabled:opacity-30"
             >
-              다시 시도
+              <svg
+                aria-hidden="true"
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="currentColor"
+              >
+                <circle cx="3.5" cy="8" r="1.3" />
+                <circle cx="8" cy="8" r="1.3" />
+                <circle cx="12.5" cy="8" r="1.3" />
+              </svg>
             </button>
           </div>
-        ) : !rootItems ? (
-          <div className="px-2 py-1 text-[12.5px] text-text-tertiary">불러오는 중…</div>
-        ) : rootItems.length === 0 && !creating ? (
-          <div className="px-2 py-1 text-[12.5px] text-text-tertiary">파일 없음</div>
-        ) : (
-          renderItems(null, 0)
-        )}
-        {movingIn === ROOT && (
-          <div className="px-2 py-1 text-[12.5px] text-text-tertiary">Drive로 옮기는 중…</div>
-        )}
+        </div>
+        <div
+          className={`min-h-0 flex-1 overflow-auto px-2 pb-2 ${dropTarget === ROOT ? 'bg-accent-soft/40' : ''}`}
+          {...dropHandlers(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setSelectedFolder(null)
+            }
+          }}
+          onContextMenu={(e) => {
+            if (e.defaultPrevented || !connected) return
+            e.preventDefault()
+            setRootMenu({ x: e.clientX, y: e.clientY })
+          }}
+        >
+          {connected === false ? (
+            <div className="px-2 py-1 text-[12.5px] text-text-tertiary">
+              Google Drive 연결을 위해 로그인이 필요합니다.
+              <button
+                type="button"
+                disabled={loggingIn}
+                onClick={() => void login()}
+                className="mt-2.5 flex h-8 w-full items-center justify-center rounded-lg bg-accent-soft text-[13px] font-medium text-accent outline-none hover:brightness-110 disabled:opacity-60"
+              >
+                {loggingIn ? '로그인하는 중…' : '로그인'}
+              </button>
+            </div>
+          ) : error ? (
+            <div className="px-2 py-1 text-[12.5px] text-text-tertiary">
+              {error}
+              <button
+                type="button"
+                onClick={() => void load(null)}
+                className="mt-2 block h-7 rounded-lg bg-bg-mute px-3 text-[12.5px] text-text-secondary outline-none hover:text-text"
+              >
+                다시 시도
+              </button>
+            </div>
+          ) : !rootItems ? (
+            <div className="px-2 py-1 text-[12.5px] text-text-tertiary">불러오는 중…</div>
+          ) : rootItems.length === 0 && !creating ? (
+            <div className="px-2 py-1 text-[12.5px] text-text-tertiary">파일 없음</div>
+          ) : (
+            renderItems(null, 0)
+          )}
+          {movingIn === ROOT && (
+            <div className="px-2 py-1 text-[12.5px] text-text-tertiary">Drive로 옮기는 중…</div>
+          )}
+        </div>
       </div>
       {rootMenu && (
         <ContextMenu

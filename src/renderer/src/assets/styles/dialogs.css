@@ -46,3 +46,14 @@ a:focus-visible {
     transform: translateY(5px);
   }
 }
+
+/* 사이드바 화면을 바꿀 때 새 화면이 살짝 떠오르며 나타남 */
+.sidebar-view-in {
+  animation: sidebar-view-in 0.2s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes sidebar-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

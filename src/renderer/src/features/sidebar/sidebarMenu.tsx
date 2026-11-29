@@ -9,6 +9,7 @@ import ExportFolderIcon from '../../icons/ctx-export.svg?react'
 import DiffIcon from '../../icons/ctx-diff.svg?react'
 import HistoryIcon from '../../icons/ctx-history.svg?react'
 import TrashIcon from '../../icons/ctx-trash.svg?react'
+import { copyMenuItem } from './copyMenu'
 
 export interface MenuActions {
   rootDir: string | null
@@ -58,6 +59,7 @@ export function buildMenuItems(node: TreeNode, a: MenuActions): ContextMenuItem[
     icon: <CopyPathIcon width={16} height={16} />,
     onClick: () => void window.api.workspace.copyPath(node.path, false)
   })
+  if (node.type === 'file') items.push(copyMenuItem({ kind: 'local', path: node.path }, node.name))
   items.push({
     label: '탐색기에서 보기',
     icon: <RevealIcon width={16} height={16} />,

@@ -1,5 +1,19 @@
 import { useEffect, useRef, type RefObject } from 'react'
 
+/** 문서 안 링크(각주 등)는 미리보기 안에서만 스크롤한다. 기본 이동은 바깥 화면까지 밀어 올린다 */
+function scrollToAnchor(container: HTMLElement, rawId: string): void {
+  let id = rawId
+  try {
+    id = decodeURIComponent(rawId)
+  } catch {}
+  if (!id) return
+  const target = container.querySelector(`[id="${CSS.escape(id)}"], [name="${CSS.escape(id)}"]`)
+  if (!(target instanceof HTMLElement)) return
+  const top =
+    container.scrollTop + target.getBoundingClientRect().top - container.getBoundingClientRect().top
+  container.scrollTo({ top: Math.max(0, top - 16), behavior: 'smooth' })
+}
+
 export function useClickHandlers(
   containerRef: RefObject<HTMLDivElement | null>,
   onWikilinkClick: ((title: string, heading: string | null) => void) | undefined,
@@ -30,7 +44,12 @@ export function useClickHandlers(
       const a = t?.closest('a[href]')
       if (!a) return
       const href = a.getAttribute('href') ?? ''
-      if (href.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(href)) return
+      if (href.startsWith('#')) {
+        e.preventDefault()
+        scrollToAnchor(el, href.slice(1))
+        return
+      }
+      if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return
       e.preventDefault()
       linkRef.current?.(href)
     }

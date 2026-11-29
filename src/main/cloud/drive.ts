@@ -1,5 +1,13 @@
 import { app } from 'electron'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'fs'
 import { basename, extname, isAbsolute, join, relative, sep } from 'path'
 import { getRootDir } from '../workspace/paths'
 import { sanitizeFileName } from '../workspace/fileOps'
@@ -20,8 +28,7 @@ export interface DriveItem {
 }
 
 export type DriveResult<T> =
-  | ({ ok: true } & T)
-  | { ok: false; error: string; notConnected?: boolean }
+  ({ ok: true } & T) | { ok: false; error: string; notConnected?: boolean }
 
 export type UploadState = 'uploading' | 'done' | 'conflict' | 'error'
 export interface UploadEvent {
@@ -121,9 +128,7 @@ async function findOrCreateRootFolder(): Promise<string> {
   const saved = readRootId()
   if (saved) {
     try {
-      const meta = await driveJson<{ trashed?: boolean }>(
-        `${API}/files/${saved}?fields=trashed`
-      )
+      const meta = await driveJson<{ trashed?: boolean }>(`${API}/files/${saved}?fields=trashed`)
       if (!meta.trashed) return saved
     } catch (e) {
       if (!(e instanceof DriveError && e.status === 404)) throw e
@@ -142,7 +147,18 @@ async function parentOrRoot(parentId: string | null): Promise<string> {
   return parentId ? assertId(parentId) : ensureRootFolder()
 }
 
-export async function listDrive(folderId: string | null): Promise<DriveResult<{ items: DriveItem[] }>> {
+/** 브라우저에서 열 Drive의 Mdesk 폴더 주소 */
+export async function driveFolderUrl(): Promise<DriveResult<{ url: string }>> {
+  try {
+    return { ok: true, url: `https://drive.google.com/drive/folders/${await ensureRootFolder()}` }
+  } catch (e) {
+    return failure(e)
+  }
+}
+
+export async function listDrive(
+  folderId: string | null
+): Promise<DriveResult<{ items: DriveItem[] }>> {
   try {
     const parent = await parentOrRoot(folderId)
     const items: DriveItem[] = []
@@ -166,7 +182,11 @@ export async function listDrive(folderId: string | null): Promise<DriveResult<{ 
       pageToken = page.nextPageToken
     } while (pageToken)
     items.sort((a, b) =>
-      a.folder !== b.folder ? (a.folder ? -1 : 1) : a.name.localeCompare(b.name, 'ko', { numeric: true })
+      a.folder !== b.folder
+        ? a.folder
+          ? -1
+          : 1
+        : a.name.localeCompare(b.name, 'ko', { numeric: true })
     )
     return { ok: true, items }
   } catch (e) {
@@ -449,6 +469,24 @@ export async function downloadDriveFile(
   }
 }
 
+/** Drive 파일 내용을 받는다 */
+export async function readDriveBytes(id: string): Promise<Buffer> {
+  const res = await driveFetch(`${API}/files/${assertId(id)}?alt=media`)
+  return Buffer.from(await res.arrayBuffer())
+}
+
+/** 내용을 담은 새 파일을 Drive 폴더에 만든다. 같은 이름이 있으면 번호를 붙인다 */
+export async function createDriveFileFrom(
+  parentId: string | null,
+  name: string,
+  content: Buffer
+): Promise<string> {
+  const parent = await parentOrRoot(parentId)
+  const finalName = uniqueDriveName(await childNames(parent), sanitizeFileName(name))
+  await createFileRaw(finalName, parent, content, mimeOf(finalName))
+  return finalName
+}
+
 /** Drive 임시 사본 경로면 그 파일의 Drive ID를 돌려준다 */
 export function driveIdOfPath(filePath: string): string | null {
   const parts = relative(getRootDir(), filePath).split(sep)
@@ -493,7 +531,11 @@ async function upload(id: string, filePath: string): Promise<void> {
       parents?: string[]
     }>(`${API}/files/${id}?fields=md5Checksum,trashed,parents`)
     if (remote.trashed) {
-      emit({ path: filePath, state: 'error', message: 'Drive에서 삭제된 파일이라 올릴 수 없습니다.' })
+      emit({
+        path: filePath,
+        state: 'error',
+        message: 'Drive에서 삭제된 파일이라 올릴 수 없습니다.'
+      })
       return
     }
     const known = readMeta(id)

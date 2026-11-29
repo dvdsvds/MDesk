@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { TreeNode } from '../main/workspace/tree'
 import type { RemoteImageError } from '../main/remoteImage'
+import type { CopyResult, CopySource, CopyTarget } from '../main/cloud/copyEntry'
 
 type RemoteImageFetchResult =
   | { ok: true; data: Uint8Array; mime: string; name: string }
@@ -123,7 +124,9 @@ interface GithubStatus {
   avatar: string | null
 }
 
-type GithubResult<T> = ({ ok: true } & T) | { ok: false; error: string; notConnected?: boolean }
+type GithubResult<T> =
+  | ({ ok: true } & T)
+  | { ok: false; error: string; notConnected?: boolean; removed?: boolean; gone?: boolean }
 
 interface GithubDeviceCode {
   userCode: string
@@ -152,7 +155,22 @@ interface GithubLinkView {
   repo: string
   branch: string
   dir: string
-  files: { path: string; localPath: string; changed: boolean }[]
+  files: {
+    path: string
+    localPath: string
+    changed: boolean
+    added: boolean
+    deleted: boolean
+  }[]
+  dirs: string[]
+  queued: { message: string; time: string }[]
+}
+
+interface GithubCommit {
+  sha: string
+  message: string
+  author: string
+  date: string
 }
 
 type CloudConnectResult = { ok: true; email: string | null } | { ok: false; error: string }
@@ -161,6 +179,7 @@ const api = {
   drive: {
     list: (folderId: string | null): Promise<DriveResult<{ items: DriveItem[] }>> =>
       ipcRenderer.invoke('drive:list', folderId),
+    folderUrl: (): Promise<DriveResult<{ url: string }>> => ipcRenderer.invoke('drive:folderUrl'),
     createFolder: (
       parentId: string | null,
       name: string
@@ -199,14 +218,73 @@ const api = {
     disconnect: (): Promise<void> => ipcRenderer.invoke('github:disconnect'),
     browse: (repo: string): Promise<GithubResult<GithubBrowseResult>> =>
       ipcRenderer.invoke('github:browse', repo),
+    listBranches: (
+      id: string
+    ): Promise<GithubResult<{ branches: string[]; defaultBranch: string }>> =>
+      ipcRenderer.invoke('github:listBranches', id),
+    openBranch: (id: string, branch: string): Promise<GithubResult<{ link: GithubLinkView }>> =>
+      ipcRenderer.invoke('github:openBranch', id, branch),
+    createBranch: (id: string, name: string): Promise<GithubResult<{ link: GithubLinkView }>> =>
+      ipcRenderer.invoke('github:createBranch', id, name),
     listLinks: (): Promise<GithubLinkView[]> => ipcRenderer.invoke('github:listLinks'),
     listRepos: (): Promise<GithubResult<{ repos: { owner: string; repo: string }[] }>> =>
       ipcRenderer.invoke('github:listRepos'),
     addLink: (args: GithubAddArgs): Promise<GithubResult<{ link: GithubLinkView }>> =>
       ipcRenderer.invoke('github:addLink', args),
     removeLink: (id: string): Promise<void> => ipcRenderer.invoke('github:removeLink', id),
+    onPushProgress: (callback: (p: { done: number; total: number }) => void): (() => void) => {
+      const listener = (_event: unknown, p: { done: number; total: number }): void => callback(p)
+      ipcRenderer.on('github:pushProgress', listener)
+      return () => ipcRenderer.removeListener('github:pushProgress', listener)
+    },
+    onAddProgress: (callback: (p: { done: number; total: number }) => void): (() => void) => {
+      const listener = (_event: unknown, p: { done: number; total: number }): void => callback(p)
+      ipcRenderer.on('github:addProgress', listener)
+      return () => ipcRenderer.removeListener('github:addProgress', listener)
+    },
     commit: (id: string, message: string): Promise<GithubResult<{ count: number }>> =>
       ipcRenderer.invoke('github:commit', id, message),
+    exportLink: (id: string): Promise<GithubResult<{ folder: string }>> =>
+      ipcRenderer.invoke('github:exportLink', id),
+    createRepo: (
+      name: string,
+      description: string
+    ): Promise<GithubResult<{ link: GithubLinkView }>> =>
+      ipcRenderer.invoke('github:createRepo', name, description),
+    unlinkRepo: (id: string, saveLocal: boolean): Promise<GithubResult<{ folders: string[] }>> =>
+      ipcRenderer.invoke('github:unlinkRepo', id, saveLocal),
+    deleteBranch: (id: string, saveLocal: boolean): Promise<GithubResult<{ folders: string[] }>> =>
+      ipcRenderer.invoke('github:deleteBranch', id, saveLocal),
+    deleteRepo: (id: string, saveLocal: boolean): Promise<GithubResult<{ folders: string[] }>> =>
+      ipcRenderer.invoke('github:deleteRepo', id, saveLocal),
+    countPulls: (id: string): Promise<GithubResult<{ count: number }>> =>
+      ipcRenderer.invoke('github:countPulls', id),
+    removeQueued: (id: string, time: string): Promise<GithubResult<object>> =>
+      ipcRenderer.invoke('github:removeQueued', id, time),
+    push: (
+      id: string
+    ): Promise<
+      GithubResult<{ count: number; branch: string; defaultBranch: string; link: GithubLinkView }>
+    > => ipcRenderer.invoke('github:push', id),
+    renameFile: (
+      id: string,
+      path: string,
+      name: string
+    ): Promise<GithubResult<{ from: string; to: string; path: string }>> =>
+      ipcRenderer.invoke('github:renameFile', id, path, name),
+    deleteDir: (id: string, dir: string): Promise<GithubResult<{ localPaths: string[] }>> =>
+      ipcRenderer.invoke('github:deleteDir', id, dir),
+    deleteFile: (id: string, path: string): Promise<GithubResult<{ localPath: string }>> =>
+      ipcRenderer.invoke('github:deleteFile', id, path),
+    listCommits: (id: string): Promise<GithubResult<{ commits: GithubCommit[] }>> =>
+      ipcRenderer.invoke('github:listCommits', id),
+    createEntry: (
+      id: string,
+      parent: string,
+      name: string,
+      kind: 'file' | 'dir'
+    ): Promise<GithubResult<{ localPath: string; path: string }>> =>
+      ipcRenderer.invoke('github:createEntry', id, parent, name, kind),
     rawInfo: (localPath: string): Promise<{ rawBase: string; path: string } | null> =>
       ipcRenderer.invoke('github:rawInfo', localPath),
     imageProxyUrls: (
@@ -221,6 +299,8 @@ const api = {
   },
   cloud: {
     getStatus: (): Promise<CloudStatus> => ipcRenderer.invoke('cloud:getStatus'),
+    copy: (src: CopySource, dst: CopyTarget): Promise<CopyResult> =>
+      ipcRenderer.invoke('cloud:copy', src, dst),
     connectGoogle: (options?: { privateWindow?: boolean }): Promise<CloudConnectResult> =>
       ipcRenderer.invoke('cloud:connectGoogle', options),
     disconnectGoogle: (): Promise<void> => ipcRenderer.invoke('cloud:disconnectGoogle')

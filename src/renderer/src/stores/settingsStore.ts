@@ -12,6 +12,9 @@ export type { ThemePreference }
 
 export type ViewMode = 'editor' | 'split' | 'preview'
 
+/** 사이드바 화면: 내 컴퓨터, Google Drive, GitHub */
+export type SidebarView = 'local' | 'drive' | 'github'
+
 const OLD_EDITOR_FONT_FAMILY = "'IBM Plex Mono', 'D2Coding', Pretendard, monospace"
 const DEFAULT_EDITOR_FONT_SIZE = 13.5
 const DEFAULT_EDITOR_LINE_HEIGHT = 1.4
@@ -47,6 +50,12 @@ interface SettingsState {
   setDriveSectionOpen: (value: boolean) => void
   githubSectionOpen: boolean
   setGithubSectionOpen: (value: boolean) => void
+  sidebarView: SidebarView
+  setSidebarView: (value: SidebarView) => void
+  githubLinkId: string | null
+  setGithubLinkId: (value: string | null) => void
+  githubPanelHeight: number
+  setGithubPanelHeight: (value: number) => void
   autoSave: boolean
   setAutoSave: (value: boolean) => void
   tagsSectionOpen: boolean
@@ -115,6 +124,12 @@ export const useSettingsStore = create<SettingsState>()(
       setDriveSectionOpen: (value) => set({ driveSectionOpen: value }),
       githubSectionOpen: true,
       setGithubSectionOpen: (value) => set({ githubSectionOpen: value }),
+      sidebarView: 'local',
+      setSidebarView: (value) => set({ sidebarView: value }),
+      githubLinkId: null,
+      setGithubLinkId: (value) => set({ githubLinkId: value }),
+      githubPanelHeight: 360,
+      setGithubPanelHeight: (value) => set({ githubPanelHeight: value }),
       autoSave: false,
       setAutoSave: (value) => set({ autoSave: value }),
       tagsSectionOpen: false,

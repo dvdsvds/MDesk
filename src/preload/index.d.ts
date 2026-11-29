@@ -117,7 +117,8 @@ export interface GithubStatus {
 }
 
 export type GithubResult<T> =
-  ({ ok: true } & T) | { ok: false; error: string; notConnected?: boolean }
+  | ({ ok: true } & T)
+  | { ok: false; error: string; notConnected?: boolean; removed?: boolean; gone?: boolean }
 
 export interface GithubDeviceCode {
   userCode: string
@@ -146,8 +147,35 @@ export interface GithubLinkView {
   repo: string
   branch: string
   dir: string
-  files: { path: string; localPath: string; changed: boolean }[]
+  files: {
+    path: string
+    localPath: string
+    changed: boolean
+    added: boolean
+    deleted: boolean
+  }[]
+  dirs: string[]
+  queued: { message: string; time: string }[]
 }
+
+export interface GithubCommit {
+  sha: string
+  message: string
+  author: string
+  date: string
+}
+
+export type CopySource =
+  | { kind: 'local'; path: string }
+  | { kind: 'drive'; id: string; name: string }
+  | { kind: 'github'; linkId: string; path: string }
+
+export type CopyTarget =
+  | { kind: 'local'; dir: string }
+  | { kind: 'drive'; folderId: string | null }
+  | { kind: 'github'; linkId: string; dir: string }
+
+export type CopyResult = { ok: true; name: string } | { ok: false; error: string }
 
 export type CloudConnectResult = { ok: true; email: string | null } | { ok: false; error: string }
 
@@ -161,6 +189,7 @@ export type RemoteImageFetchResult =
 export interface MdeskApi {
   drive: {
     list: (folderId: string | null) => Promise<DriveResult<{ items: DriveItem[] }>>
+    folderUrl: () => Promise<DriveResult<{ url: string }>>
     createFolder: (
       parentId: string | null,
       name: string
@@ -186,11 +215,47 @@ export interface MdeskApi {
     cancelLogin: () => Promise<void>
     disconnect: () => Promise<void>
     browse: (repo: string) => Promise<GithubResult<GithubBrowseResult>>
+    listBranches: (
+      id: string
+    ) => Promise<GithubResult<{ branches: string[]; defaultBranch: string }>>
+    openBranch: (id: string, branch: string) => Promise<GithubResult<{ link: GithubLinkView }>>
+    createBranch: (id: string, name: string) => Promise<GithubResult<{ link: GithubLinkView }>>
     listLinks: () => Promise<GithubLinkView[]>
     listRepos: () => Promise<GithubResult<{ repos: { owner: string; repo: string }[] }>>
     addLink: (args: GithubAddArgs) => Promise<GithubResult<{ link: GithubLinkView }>>
     removeLink: (id: string) => Promise<void>
+    onPushProgress: (callback: (p: { done: number; total: number }) => void) => () => void
+    onAddProgress: (callback: (p: { done: number; total: number }) => void) => () => void
     commit: (id: string, message: string) => Promise<GithubResult<{ count: number }>>
+    exportLink: (id: string) => Promise<GithubResult<{ folder: string }>>
+    createRepo: (
+      name: string,
+      description: string
+    ) => Promise<GithubResult<{ link: GithubLinkView }>>
+    unlinkRepo: (id: string, saveLocal: boolean) => Promise<GithubResult<{ folders: string[] }>>
+    deleteBranch: (id: string, saveLocal: boolean) => Promise<GithubResult<{ folders: string[] }>>
+    deleteRepo: (id: string, saveLocal: boolean) => Promise<GithubResult<{ folders: string[] }>>
+    countPulls: (id: string) => Promise<GithubResult<{ count: number }>>
+    removeQueued: (id: string, time: string) => Promise<GithubResult<object>>
+    push: (
+      id: string
+    ) => Promise<
+      GithubResult<{ count: number; branch: string; defaultBranch: string; link: GithubLinkView }>
+    >
+    renameFile: (
+      id: string,
+      path: string,
+      name: string
+    ) => Promise<GithubResult<{ from: string; to: string; path: string }>>
+    deleteDir: (id: string, dir: string) => Promise<GithubResult<{ localPaths: string[] }>>
+    deleteFile: (id: string, path: string) => Promise<GithubResult<{ localPath: string }>>
+    listCommits: (id: string) => Promise<GithubResult<{ commits: GithubCommit[] }>>
+    createEntry: (
+      id: string,
+      parent: string,
+      name: string,
+      kind: 'file' | 'dir'
+    ) => Promise<GithubResult<{ localPath: string; path: string }>>
     rawInfo: (localPath: string) => Promise<{ rawBase: string; path: string } | null>
     imageProxyUrls: (
       urls: string[]
@@ -199,6 +264,7 @@ export interface MdeskApi {
   }
   cloud: {
     getStatus: () => Promise<CloudStatus>
+    copy: (src: CopySource, dst: CopyTarget) => Promise<CopyResult>
     connectGoogle: (options?: { privateWindow?: boolean }) => Promise<CloudConnectResult>
     disconnectGoogle: () => Promise<void>
   }
