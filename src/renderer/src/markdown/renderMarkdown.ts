@@ -71,15 +71,22 @@ export function normalizeMarkdownLink(url: string): string {
   return md.normalizeLink(url)
 }
 
+/** 정리한 HTML의 img 상대 경로를 DOM에서 snote 주소로 바꾼다 */
 function resolveAttachmentSrcs(html: string, baseDir: string): string {
-  return html.replace(/(<img\b[^>]*\bsrc=")([^"]+)(")/g, (match, prefix, src, suffix) => {
-    if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('/')) return match
-    let path = src.replace(/&amp;/g, '&')
+  const tpl = document.createElement('template')
+  tpl.innerHTML = html
+  const imgs = Array.from(tpl.content.querySelectorAll('img[src]'))
+  if (imgs.length === 0) return html
+  for (const img of imgs) {
+    const src = img.getAttribute('src') ?? ''
+    if (!src || /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('/')) continue
+    let path = src
     try {
       path = decodeURIComponent(path)
     } catch {}
-    return `${prefix}${snoteUrl(`${baseDir.replace(/\\/g, '/')}/${path}`)}${suffix}`
-  })
+    img.setAttribute('src', snoteUrl(`${baseDir.replace(/\\/g, '/')}/${path}`))
+  }
+  return tpl.innerHTML
 }
 
 function markdownItRenderer(): MarkdownRenderer {

@@ -28,6 +28,14 @@ function dropSession(s: Session): void {
   if (session === s) session = null
 }
 
+/** 실행이 끝난 Worker를 버리고 다음 실행용 새 Worker를 미리 띄운다 */
+function renewSession(s: Session): void {
+  dropSession(s)
+  const next = createSession()
+  next.ready.catch(() => {})
+  session = next
+}
+
 function createSession(): Session {
   const worker = new Worker(new URL('py-worker.js', document.baseURI), { type: 'module' })
   const ready = new Promise<void>((resolve, reject) => {
@@ -108,6 +116,7 @@ async function doRun(code: string, baseDir: string): Promise<RunResult> {
       s.worker.removeEventListener('message', onMessage)
       s.worker.removeEventListener('error', onError)
       if (kill) dropSession(s)
+      else renewSession(s)
       resolve(r)
     }
     const timer = setTimeout(
