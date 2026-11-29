@@ -685,10 +685,6 @@ export function GithubSection({
           type="button"
           onClick={() => onOpenFile(file.localPath)}
           aria-current={active ? 'true' : undefined}
-          onContextMenu={(e) => {
-            e.preventDefault()
-            setMenu({ x: e.clientX, y: e.clientY, items: fileItems(file) })
-          }}
           className={`${ROW_BASE} !pr-[52px] ${active ? '!bg-bg-mute font-medium' : ''}`}
           style={{ paddingLeft: 6 + depth * 16 }}
           title={file.path}
@@ -784,10 +780,6 @@ export function GithubSection({
               <button
                 type="button"
                 onClick={() => toggleDir(dir)}
-                onContextMenu={(e) => {
-                  e.preventDefault()
-                  setMenu({ x: e.clientX, y: e.clientY, items: dirItems(dir) })
-                }}
                 className={`${ROW_BASE} !pr-8`}
                 style={{ paddingLeft: 6 + depth * 16 }}
               >

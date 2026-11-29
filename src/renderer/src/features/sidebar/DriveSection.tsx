@@ -384,10 +384,7 @@ export function DriveSection({
                   type="button"
                   {...dropHandlers(item.folder ? item.id : parent)}
                   onClick={() => (item.folder ? toggleFolder(item) : void openItem(item))}
-                  onContextMenu={(e) => {
-                    e.preventDefault()
-                    setMenu({ x: e.clientX, y: e.clientY, item })
-                  }}
+                  onContextMenu={(e) => e.preventDefault()}
                   aria-current={isActive(item) ? 'page' : undefined}
                   className={`${ROW_BASE} ${isActive(item) ? '!bg-bg-mute font-medium' : ''} ${
                     item.folder && dropTarget === item.id
